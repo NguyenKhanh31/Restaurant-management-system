@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tanuki Ramen — Home</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Inter', system-ui, sans-serif; }</style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-zinc-50 to-zinc-100">
+    <div class="max-w-6xl mx-auto px-4 py-10">
+        <!-- Hero -->
+        <div class="text-center mb-12">
+            <h1 class="text-5xl font-bold tracking-tight">Tanuki Ramen</h1>
+            <p class="text-zinc-600 mt-2">QR Ordering — Restaurant Management System</p>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-3 gap-4 mb-12">
+            <div class="bg-white rounded-lg border p-6 text-center">
+                <p class="text-3xl font-bold tabular-nums">{{ stats.tables }}</p>
+                <p class="text-sm text-zinc-500 mt-1">Tables</p>
+            </div>
+            <div class="bg-white rounded-lg border p-6 text-center">
+                <p class="text-3xl font-bold tabular-nums">{{ stats.item_count }}</p>
+                <p class="text-sm text-zinc-500 mt-1">Available Items</p>
+            </div>
+            <div class="bg-white rounded-lg border p-6 text-center">
+                <p class="text-3xl font-bold tabular-nums">{{ stats.orders_today }}</p>
+                <p class="text-sm text-zinc-500 mt-1">Orders Today</p>
+            </div>
+        </div>
+
+        <!-- Role selection -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-12">
+            <a href="/admin/orders"
+               class="block bg-zinc-900 text-white p-6 rounded-lg hover:bg-zinc-800 transition-colors">
+                <h2 class="text-xl font-bold">Admin</h2>
+                <p class="text-zinc-300 text-sm mt-1">Manage orders, menu, inventory, and reports</p>
+            </a>
+            <a href="/kitchen"
+               class="block bg-orange-600 text-white p-6 rounded-lg hover:bg-orange-700 transition-colors">
+                <h2 class="text-xl font-bold">Kitchen</h2>
+                <p class="text-orange-100 text-sm mt-1">View tickets and update item status</p>
+            </a>
+        </div>
+
+        <!-- QR codes -->
+        <div class="bg-white rounded-lg border p-6">
+            <h2 class="text-xl font-bold mb-1">Table QR Codes</h2>
+            <p class="text-sm text-zinc-500 mb-6">Customers scan the QR at their table to open the menu. Base URL: <code class="text-xs bg-zinc-100 px-2 py-0.5 rounded">{{ base_url }}</code></p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {% for t in tables %}
+                    <div class="border rounded-lg p-4 text-center">
+                        <h3 class="font-bold text-lg">Table {{ t.label }}</h3>
+                        <p class="text-xs text-zinc-500">{{ t.seats }} seats</p>
+                        <img src="{{ t.qr_data_url }}" alt="QR {{ t.label }}" class="mx-auto my-3 w-40 h-40">
+                        <a href="{{ t.menu_url }}" target="_blank"
+                           class="inline-block w-full text-center px-3 py-1.5 text-xs bg-zinc-900 text-white rounded hover:bg-zinc-800 transition-colors">
+                            Open Menu
+                        </a>
+                        <p class="text-[10px] text-zinc-400 mt-2 break-all">{{ t.menu_url }}</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>

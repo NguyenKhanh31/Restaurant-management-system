@@ -1,0 +1,183 @@
+{% extends "base_admin.html" %}
+{% block title %}Analytics{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-6">
+
+    <!-- Date filter -->
+    <form method="GET" action="/admin/analytics"
+          class="flex flex-wrap items-center gap-3 mb-6 p-4 bg-white border rounded-xl">
+        <label class="text-sm font-medium">From</label>
+        <input type="date" name="start" value="{{ start }}"
+               class="px-3 py-1.5 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-zinc-900">
+        <label class="text-sm font-medium">to</label>
+        <input type="date" name="end" value="{{ end }}"
+               class="px-3 py-1.5 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-zinc-900">
+        <button type="submit"
+                class="px-4 py-1.5 bg-zinc-900 text-white rounded-md text-sm font-medium hover:bg-zinc-700 transition-colors">
+            Apply
+        </button>
+        <a href="/admin/analytics"
+           class="ml-auto px-3 py-1.5 border rounded-md text-sm hover:bg-zinc-50 transition-colors">
+            Last 30 days
+        </a>
+    </form>
+
+    <!-- KPI cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        {% for label, value, fmt in [
+            ('Completed Orders', kpis.orders, '{:,}'),
+            ('Revenue', kpis.revenue, '¥{:,}'),
+            ('Avg Order Value', kpis.avg_order, '¥{:,}'),
+            ('Cancelled', kpis.cancelled, '{:,}'),
+        ] %}
+            <div class="bg-white border rounded-xl p-4">
+                <p class="text-xs text-zinc-500 uppercase tracking-wide">{{ label }}</p>
+                <p class="text-2xl font-bold tabular-nums mt-1">{{ fmt.format(value) }}</p>
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Revenue by day chart -->
+        <div class="bg-white border rounded-xl p-4">
+            <h3 class="font-semibold text-sm mb-4">Revenue by Day</h3>
+            <canvas id="chartDaily" height="200"></canvas>
+        </div>
+
+        <!-- Revenue by hour -->
+        <div class="bg-white border rounded-xl p-4">
+            <h3 class="font-semibold text-sm mb-4">Revenue by Hour</h3>
+            <canvas id="chartHour" height="200"></canvas>
+        </div>
+
+        <!-- Top items -->
+        <div class="bg-white border rounded-xl p-4">
+            <h3 class="font-semibold text-sm mb-4">Top 10 Best-Selling Items</h3>
+            {% if top_items %}
+                <div class="space-y-2">
+                    {% set max_rev = top_items[0].revenue|int if top_items else 1 %}
+                    {% for item in top_items %}
+                        <div>
+                            <div class="flex items-center justify-between text-xs mb-0.5">
+                                <span class="font-medium truncate max-w-[60%]">{{ item.name }}</span>
+                                <span class="tabular-nums text-zinc-500">
+                                    {{ item.qty|int }} sold · ¥{{ "{:,}".format(item.revenue|int) }}
+                                </span>
+                            </div>
+                            <div class="h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+                                <div class="h-full bg-zinc-900 rounded-full"
+                                     style="width: {{ ((item.revenue|int) / max_rev * 100)|int }}%"></div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-zinc-400 text-sm">No data available</p>
+            {% endif %}
+        </div>
+
+        <!-- Revenue by category + table -->
+        <div class="space-y-4">
+            <!-- By category -->
+            <div class="bg-white border rounded-xl p-4">
+                <h3 class="font-semibold text-sm mb-3">Revenue by Category</h3>
+                {% if by_cat %}
+                    <div class="space-y-1.5">
+                        {% set total_cat = by_cat | sum(attribute='revenue') %}
+                        {% for cat in by_cat %}
+                            <div class="flex items-center gap-3 text-xs">
+                                <span class="w-28 truncate font-medium">{{ cat.category }}</span>
+                                <div class="flex-1 h-2 bg-zinc-100 rounded-full overflow-hidden">
+                                    <div class="h-full bg-zinc-700 rounded-full"
+                                         style="width: {{ ((cat.revenue|int) / (total_cat|int or 1) * 100)|int }}%"></div>
+                                </div>
+                                <span class="tabular-nums text-zinc-500 w-20 text-right">¥{{ "{:,}".format(cat.revenue|int) }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-zinc-400 text-sm">No data available</p>
+                {% endif %}
+            </div>
+
+            <!-- By table -->
+            <div class="bg-white border rounded-xl p-4">
+                <h3 class="font-semibold text-sm mb-3">Revenue by Table</h3>
+                {% if by_table %}
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="text-zinc-400 border-b">
+                                <th class="text-left py-1">Table</th>
+                                <th class="text-right py-1">Orders</th>
+                                <th class="text-right py-1">Revenue</th>
+                                <th class="text-right py-1">Avg/order</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for t in by_table %}
+                                <tr>
+                                    <td class="py-1.5 font-medium">{{ t.label }}</td>
+                                    <td class="py-1.5 text-right tabular-nums">{{ t.orders }}</td>
+                                    <td class="py-1.5 text-right tabular-nums">¥{{ "{:,}".format(t.revenue|int) }}</td>
+                                    <td class="py-1.5 text-right tabular-nums text-zinc-500">¥{{ "{:,}".format(t.avg_check|int) }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p class="text-zinc-400 text-sm">No data available</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const dailyLabels = {{ daily_labels | tojson }};
+const dailyRevenue = {{ daily_revenue | tojson }};
+const hourlySeries = {{ hourly_series | tojson }};
+
+const chartDefaults = {
+    borderColor: '#18181b',
+    backgroundColor: 'rgba(24,24,27,0.08)',
+    tension: 0.3,
+    fill: true,
+    pointRadius: 3,
+};
+
+new Chart(document.getElementById('chartDaily'), {
+    type: 'line',
+    data: {
+        labels: dailyLabels,
+        datasets: [{ label: 'Revenue (¥)', data: dailyRevenue, ...chartDefaults }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, ticks: { callback: v => '¥' + v.toLocaleString() } },
+            x: { ticks: { maxTicksLimit: 10 } }
+        }
+    }
+});
+
+new Chart(document.getElementById('chartHour'), {
+    type: 'bar',
+    data: {
+        labels: Array.from({length: 24}, (_, i) => i + ':00'),
+        datasets: [{ label: 'Revenue (¥)', data: hourlySeries, backgroundColor: '#18181b' }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, ticks: { callback: v => '¥' + v.toLocaleString() } }
+        }
+    }
+});
+</script>
+{% endblock %}

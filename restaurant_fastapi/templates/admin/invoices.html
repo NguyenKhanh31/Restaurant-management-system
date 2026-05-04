@@ -1,0 +1,45 @@
+{% extends "base_admin.html" %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+  <h1 class="text-2xl font-bold">Invoices</h1>
+  <div class="overflow-x-auto bg-white rounded-xl shadow">
+    <table class="min-w-full text-sm">
+      <thead class="bg-zinc-100 text-zinc-600 uppercase text-xs">
+        <tr>
+          <th class="px-4 py-3 text-left">Order #</th>
+          <th class="px-4 py-3 text-left">Table</th>
+          <th class="px-4 py-3 text-left">Customer</th>
+          <th class="px-4 py-3 text-left">Payment</th>
+          <th class="px-4 py-3 text-right">Amount</th>
+          <th class="px-4 py-3 text-left">Date</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-100">
+        {% for inv in invoices %}
+        <tr class="hover:bg-zinc-50">
+          <td class="px-4 py-3 font-mono font-medium">#{{ inv.order_number }}</td>
+          <td class="px-4 py-3 font-medium">{{ inv.table_label }}</td>
+          <td class="px-4 py-3">
+            {{ inv.customer_name or '—' }}<br>
+            <span class="text-xs text-zinc-400">{{ inv.customer_phone or '' }}</span>
+          </td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-0.5 rounded text-xs font-medium
+              {% if inv.payment_method == 'CASH' %}bg-green-100 text-green-700
+              {% elif inv.payment_method == 'CARD' %}bg-blue-100 text-blue-700
+              {% else %}bg-purple-100 text-purple-700{% endif %}">
+              {{ inv.payment_method }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-right font-semibold tabular-nums">¥{{ "{:,.0f}".format(inv.total_amount) }}</td>
+          <td class="px-4 py-3 text-zinc-500 text-xs">{{ inv.payment_date.strftime('%d %b %Y %H:%M') if inv.payment_date else '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center py-8 text-zinc-400">No invoices yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

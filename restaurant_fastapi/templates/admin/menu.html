@@ -1,0 +1,65 @@
+{% extends "base_admin.html" %}
+{% block title %}Menu Management{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-6">
+
+    <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-lg font-bold">Menu — {{ branch.name }}</h2>
+        <span class="text-sm text-zinc-400">{{ items|length }} items</span>
+    </div>
+
+    <!-- Group by category -->
+    {% set ns = namespace(current_cat='') %}
+    {% for item in items %}
+        {% if item.category_name != ns.current_cat %}
+            {% if not loop.first %}</div>{% endif %}
+            {% set ns.current_cat = item.category_name %}
+            <h3 class="text-sm font-semibold text-zinc-500 uppercase tracking-wide mt-6 mb-2">{{ item.category_name }}</h3>
+            <div class="space-y-2">
+        {% endif %}
+
+        <div class="bg-white border rounded-lg overflow-hidden">
+            <div class="flex items-center gap-4 p-3">
+                <!-- Image -->
+                {% if item.image_url %}
+                    <img src="{{ item.image_url }}" alt="{{ item.name }}"
+                         class="w-14 h-14 rounded object-cover shrink-0">
+                {% else %}
+                    <div class="w-14 h-14 rounded bg-zinc-100 shrink-0"></div>
+                {% endif %}
+
+                <!-- Info -->
+                <div class="flex-1 min-w-0">
+                    <p class="font-semibold text-sm">{{ item.name }}</p>
+                    {% if item.name_ja %}<p class="text-xs text-zinc-400">{{ item.name_ja }}</p>{% endif %}
+                </div>
+
+                <!-- Price form -->
+                <form action="/admin/menu/item/{{ item.id }}/price" method="POST"
+                      class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs text-zinc-400">¥</span>
+                    <input type="number" name="price" value="{{ item.price|int }}" min="1"
+                           class="w-24 px-2 py-1 border rounded text-sm tabular-nums text-right focus:outline-none focus:ring-1 focus:ring-zinc-900">
+                    <button type="submit"
+                            class="px-2 py-1 text-xs bg-zinc-900 text-white rounded hover:bg-zinc-700 transition-colors">
+                        Save
+                    </button>
+                </form>
+
+                <!-- Toggle availability -->
+                <form action="/admin/menu/item/{{ item.id }}/toggle" method="POST" class="shrink-0">
+                    <button type="submit"
+                            class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors
+                                   {% if item.is_available %}bg-green-100 text-green-700 hover:bg-green-200
+                                   {% else %}bg-red-100 text-red-700 hover:bg-red-200{% endif %}">
+                        {% if item.is_available %}Available{% else %}Unavailable{% endif %}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        {% if loop.last %}</div>{% endif %}
+    {% endfor %}
+</div>
+{% endblock %}

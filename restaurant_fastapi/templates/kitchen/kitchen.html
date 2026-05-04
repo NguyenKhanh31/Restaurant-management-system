@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen Display</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <meta http-equiv="refresh" content="20">
+</head>
+<body class="bg-zinc-100 min-h-screen">
+
+    <!-- Top bar -->
+    <header class="bg-zinc-900 text-white px-6 py-3 flex items-center justify-between sticky top-0 z-10">
+        <h1 class="text-lg font-bold">Kitchen Display</h1>
+        <div class="flex items-center gap-4 text-sm">
+            <span class="text-zinc-400">Auto-refresh every 20s</span>
+            <a href="/" class="text-zinc-400 hover:text-white transition-colors">Home</a>
+        </div>
+    </header>
+
+    <div class="p-4">
+        {% if not orders %}
+            <div class="flex items-center justify-center h-64">
+                <div class="text-center">
+                    <p class="text-zinc-500 font-medium text-lg">No pending orders</p>
+                </div>
+            </div>
+        {% else %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {% for order in orders %}
+                    {% set status_colors = {
+                        'NEW':       'border-blue-400 bg-blue-50',
+                        'CONFIRMED': 'border-indigo-400 bg-indigo-50',
+                        'PREPARING': 'border-amber-400 bg-amber-50',
+                        'READY':     'border-green-400 bg-green-50',
+                        'SERVED':    'border-zinc-300 bg-zinc-50',
+                    } %}
+                    {% set status_labels = {
+                        'NEW':       'New',
+                        'CONFIRMED': 'Confirmed',
+                        'PREPARING': 'Preparing',
+                        'READY':     'Ready',
+                        'SERVED':    'Served',
+                    } %}
+                    {% set next_status = {
+                        'NEW':       ('CONFIRMED', 'Confirm'),
+                        'CONFIRMED': ('PREPARING', 'Start Cooking'),
+                        'PREPARING': ('READY',     'Mark Ready'),
+                        'READY':     ('SERVED',    'Served'),
+                    } %}
+
+                    <div class="bg-white rounded-xl border-2 {{ status_colors.get(order.status, 'border-zinc-200 bg-white') }} overflow-hidden shadow-sm">
+                        <!-- Card header -->
+                        <div class="px-4 py-3 border-b border-current/10 flex items-center justify-between">
+                            <div>
+                                <span class="font-bold text-lg">#{{ order.order_number }}</span>
+                                <span class="ml-2 text-sm font-medium text-zinc-600">Table {{ order.table_label }}</span>
+                            </div>
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-full
+                                {% if order.status == 'NEW' %}bg-blue-100 text-blue-700
+                                {% elif order.status == 'CONFIRMED' %}bg-indigo-100 text-indigo-700
+                                {% elif order.status == 'PREPARING' %}bg-amber-100 text-amber-700
+                                {% elif order.status == 'READY' %}bg-green-100 text-green-700
+                                {% else %}bg-zinc-100 text-zinc-600{% endif %}">
+                                {{ status_labels.get(order.status, order.status) }}
+                            </span>
+                        </div>
+
+                        <!-- Items -->
+                        <div class="px-4 py-3 space-y-2">
+                            {% for line in order.lines %}
+                                <div>
+                                    <div class="flex items-baseline gap-2">
+                                        <span class="font-bold text-sm text-zinc-900">× {{ line.quantity }}</span>
+                                        <span class="text-sm font-medium">{{ line.menu_item_name }}</span>
+                                    </div>
+                                    {% if line.note %}
+                                        <p class="text-xs text-amber-700 ml-5 mt-0.5">{{ line.note }}</p>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+
+                            {% if order.note %}
+                                <div class="mt-2 pt-2 border-t">
+                                    <p class="text-xs text-zinc-500 italic">{{ order.note }}</p>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Time -->
+                        <div class="px-4 pb-2 text-xs text-zinc-400">
+                            {{ order.created_at.strftime('%H:%M') if order.created_at else '' }}
+                        </div>
+
+                        <!-- Action buttons -->
+                        <div class="px-3 pb-3 flex gap-2">
+                            {% if order.status in next_status %}
+                                {% set ns, ns_label = next_status[order.status] %}
+                                <form action="/kitchen/order/{{ order.id }}/status" method="POST" class="flex-1">
+                                    <input type="hidden" name="status" value="{{ ns }}">
+                                    <button type="submit"
+                                            class="w-full py-2 text-sm font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-700 transition-colors">
+                                        {{ ns_label }}
+                                    </button>
+                                </form>
+                            {% endif %}
+                            {% if order.status not in ('SERVED', 'PAID') %}
+                                <form action="/kitchen/order/{{ order.id }}/status" method="POST">
+                                    <input type="hidden" name="status" value="CANCELLED">
+                                    <button type="submit"
+                                            class="px-3 py-2 text-sm font-semibold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors"
+                                            onclick="return confirm('Cancel order #{{ order.order_number }}?')">
+                                        Cancel
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

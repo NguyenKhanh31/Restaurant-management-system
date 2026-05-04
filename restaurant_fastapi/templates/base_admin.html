@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin{% endblock %} — Tanuki Ramen</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen bg-zinc-50 text-zinc-900">
+    <!-- Top navigation -->
+    <header class="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
+        <div class="flex items-center h-14 px-4 gap-2">
+            <a href="/" class="flex items-center gap-2 mr-4 shrink-0">
+                <span class="font-bold text-sm hidden sm:block">Tanuki Admin</span>
+            </a>
+
+            <nav class="flex items-center gap-1 flex-1 overflow-x-auto">
+                {% set tabs = [
+                    ('/admin/orders',       'Orders'),
+                    ('/admin/menu',         'Menu'),
+                    ('/admin/inventory',    'Inventory'),
+                    ('/admin/analytics',    'Analytics'),
+                    ('/admin/customers',    'Customers'),
+                    ('/admin/reservations', 'Reservations'),
+                    ('/admin/invoices',     'Invoices'),
+                ] %}
+                {% for href, label in tabs %}
+                    {% set active = request.url.path.startswith(href) %}
+                    <a href="{{ href }}"
+                       class="px-3 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap
+                              {% if active %}bg-zinc-900 text-white{% else %}text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100{% endif %}">
+                        {{ label }}
+                    </a>
+                {% endfor %}
+            </nav>
+
+            <a href="/kitchen"
+               class="px-3 py-2 rounded-md text-sm font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors whitespace-nowrap">
+                Kitchen
+            </a>
+        </div>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

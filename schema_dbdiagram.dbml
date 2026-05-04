@@ -1,0 +1,310 @@
+// Tanuki Ramen — Database Schema (MySQL 8.0)
+// Import tại https://dbdiagram.io → New Diagram → Import DBML
+
+// ─── ENUMS ───────────────────────────────────────────────────────────────────
+
+enum order_status {
+  NEW
+  CONFIRMED
+  PREPARING
+  READY
+  SERVED
+  PAID
+  CANCELLED
+}
+
+enum reservation_status {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum payment_method {
+  CASH
+  CARD
+  QR_PAY
+}
+
+enum inventory_event_type {
+  STOCK_IN
+  CONSUME
+  WASTE
+  ADJUST
+}
+
+enum unit_type {
+  GRAM
+  KILOGRAM
+  MILLILITER
+  LITER
+  PIECE
+  TABLESPOON
+  TEASPOON
+  SHEET
+  BUNDLE
+  PORTION
+}
+
+// ─── CORE ────────────────────────────────────────────────────────────────────
+
+Table branches {
+  id          char(36)     [pk]
+  name        varchar(120) [not null]
+  name_ja     varchar(120)
+  address     text
+  phone       varchar(20)
+  timezone    varchar(50)  [default: 'Asia/Tokyo']
+  is_active   boolean      [default: true]
+  created_at  datetime
+  updated_at  datetime
+}
+
+Table restaurant_tables {
+  id          char(36)    [pk]
+  branch_id   char(36)    [not null, ref: > branches.id]
+  label       varchar(30) [not null]
+  seats       int         [default: 4]
+  qr_token    char(36)    [unique, not null, note: 'Embedded in QR code URL']
+  is_active   boolean     [default: true]
+  sort_order  int         [default: 0]
+  created_at  datetime
+  updated_at  datetime
+
+  indexes {
+    (branch_id, label) [unique]
+  }
+}
+
+// ─── CUSTOMERS ───────────────────────────────────────────────────────────────
+
+Table customers {
+  id          char(36)     [pk]
+  branch_id   char(36)     [not null, ref: > branches.id]
+  name        varchar(100) [not null]
+  phone       varchar(20)  [note: 'Unique per branch']
+  address     text
+  visit_count int          [default: 1, note: 'Incremented on each return visit']
+  created_at  datetime
+  updated_at  datetime
+
+  indexes {
+    (branch_id, phone) [unique]
+  }
+}
+
+// ─── MENU ────────────────────────────────────────────────────────────────────
+
+Table menu_categories {
+  id          char(36)    [pk]
+  name        varchar(80) [not null]
+  name_ja     varchar(80)
+  slug        varchar(80) [unique, not null]
+  sort_order  int         [default: 0]
+  image_url   text
+  is_active   boolean     [default: true]
+  created_at  datetime
+  updated_at  datetime
+}
+
+Table menu_items {
+  id                char(36)       [pk]
+  branch_id         char(36)       [not null, ref: > branches.id]
+  category_id       char(36)       [not null, ref: > menu_categories.id]
+  current_recipe_id char(36)       [unique, ref: - recipes.id]
+  name              varchar(150)   [not null]
+  name_ja           varchar(150)
+  description       text
+  description_ja    text
+  price             decimal(10,0)  [not null]
+  image_url         text
+  is_available      boolean        [default: true]
+  sort_order        int            [default: 0]
+  created_at        datetime
+  updated_at        datetime
+
+  indexes {
+    (branch_id, category_id)
+    (branch_id, is_available)
+  }
+}
+
+Table modifier_groups {
+  id           char(36)     [pk]
+  menu_item_id char(36)     [not null, ref: > menu_items.id]
+  name         varchar(100) [not null]
+  name_ja      varchar(100)
+  min_select   int          [default: 0]
+  max_select   int          [default: 1]
+  sort_order   int          [default: 0]
+  created_at   datetime
+  updated_at   datetime
+}
+
+Table modifier_options {
+  id             char(36)      [pk]
+  group_id       char(36)      [not null, ref: > modifier_groups.id]
+  name           varchar(100)  [not null]
+  name_ja        varchar(100)
+  price_adjust   decimal(10,0) [default: 0]
+  ingredient_id  char(36)      [ref: > ingredients.id]
+  quantity_delta decimal(12,3) [default: 0]
+  is_default     boolean       [default: false]
+  sort_order     int           [default: 0]
+  created_at     datetime
+  updated_at     datetime
+}
+
+// ─── RECIPES (immutable, versioned) ──────────────────────────────────────────
+
+Table recipes {
+  id           char(36) [pk]
+  menu_item_id char(36) [not null, ref: > menu_items.id]
+  version      int      [default: 1, note: 'Immutable — new version created on every change']
+  notes        text
+  created_at   datetime
+
+  indexes {
+    (menu_item_id, version) [unique]
+  }
+}
+
+Table recipe_components {
+  id            char(36)      [pk]
+  recipe_id     char(36)      [not null, ref: > recipes.id]
+  ingredient_id char(36)      [not null, ref: > ingredients.id]
+  quantity      decimal(12,3) [not null]
+  unit          unit_type     [not null]
+  created_at    datetime
+
+  indexes {
+    (recipe_id, ingredient_id) [unique]
+  }
+}
+
+// ─── INGREDIENTS & INVENTORY ─────────────────────────────────────────────────
+
+Table ingredients {
+  id            char(36)      [pk]
+  branch_id     char(36)      [not null, ref: > branches.id]
+  name          varchar(100)  [not null]
+  name_ja       varchar(100)
+  default_unit  unit_type     [default: 'GRAM']
+  low_stock_qty decimal(12,3) [default: 0]
+  is_active     boolean       [default: true]
+  created_at    datetime
+  updated_at    datetime
+
+  indexes {
+    (branch_id, name) [unique]
+  }
+}
+
+Table inventory_events {
+  id             char(36)      [pk]
+  branch_id      char(36)      [not null, ref: > branches.id]
+  ingredient_id  char(36)      [not null, ref: > ingredients.id]
+  event_type     inventory_event_type [not null]
+  quantity       decimal(12,3) [not null, note: '+STOCK_IN / -CONSUME / -WASTE / ±ADJUST']
+  unit           unit_type     [not null]
+  reference_id   char(36)      [ref: > orders.id, note: 'Linked order (optional)']
+  reference_type varchar(50)
+  note           text
+  created_by     char(36)
+  created_at     datetime
+
+  indexes {
+    (branch_id, ingredient_id, created_at)
+    (branch_id, event_type, created_at)
+  }
+}
+
+// ─── ORDERS ──────────────────────────────────────────────────────────────────
+
+Table orders {
+  id           char(36)      [pk]
+  branch_id    char(36)      [not null, ref: > branches.id]
+  table_id     char(36)      [not null, ref: > restaurant_tables.id]
+  customer_id  char(36)      [ref: > customers.id, note: 'NULL if customer skipped survey']
+  order_number int           [not null]
+  status       order_status  [default: 'NEW']
+  total_amount decimal(10,0) [default: 0]
+  note         text
+  created_at   datetime
+  updated_at   datetime
+
+  indexes {
+    (branch_id, order_number) [unique]
+    (branch_id, status)
+    (branch_id, created_at)
+    (table_id, status)
+  }
+}
+
+Table order_lines {
+  id           char(36)      [pk]
+  order_id     char(36)      [not null, ref: > orders.id]
+  menu_item_id char(36)      [not null, ref: > menu_items.id]
+  recipe_id    char(36)      [ref: > recipes.id]
+  quantity     int           [default: 1]
+  unit_price   decimal(10,0) [not null]
+  line_total   decimal(10,0) [not null]
+  note         text
+  created_at   datetime
+
+  indexes {
+    order_id
+  }
+}
+
+Table order_line_options {
+  id                 char(36)      [pk]
+  order_line_id      char(36)      [not null, ref: > order_lines.id]
+  modifier_option_id char(36)      [not null, ref: > modifier_options.id]
+  price_adjust       decimal(10,0) [not null]
+  created_at         datetime
+
+  indexes {
+    (order_line_id, modifier_option_id) [unique]
+  }
+}
+
+// ─── RESERVATIONS ────────────────────────────────────────────────────────────
+
+Table reservations {
+  id          char(36)           [pk]
+  branch_id   char(36)           [not null, ref: > branches.id]
+  customer_id char(36)           [ref: > customers.id]
+  table_id    char(36)           [not null, ref: > restaurant_tables.id]
+  reserved_at datetime           [not null]
+  guest_count int                [default: 1]
+  status      reservation_status [default: 'PENDING']
+  note        text
+  created_at  datetime
+  updated_at  datetime
+
+  indexes {
+    (branch_id, reserved_at)
+    (table_id, reserved_at)
+  }
+}
+
+// ─── INVOICES ────────────────────────────────────────────────────────────────
+
+Table invoices {
+  id             char(36)       [pk]
+  order_id       char(36)       [unique, not null, ref: - orders.id]
+  customer_id    char(36)       [ref: > customers.id]
+  branch_id      char(36)       [not null, ref: > branches.id]
+  table_id       char(36)       [not null, ref: > restaurant_tables.id]
+  total_amount   decimal(10,0)  [not null]
+  payment_method payment_method [default: 'CASH']
+  payment_date   datetime
+  note           text
+  created_at     datetime
+
+  indexes {
+    branch_id
+    payment_date
+  }
+}

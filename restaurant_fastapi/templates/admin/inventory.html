@@ -1,0 +1,136 @@
+{% extends "base_admin.html" %}
+{% block title %}Inventory{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-6">
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Stock summary table -->
+        <div class="lg:col-span-2">
+            <h2 class="text-lg font-bold mb-4">Current Stock</h2>
+            <div class="bg-white border rounded-xl overflow-hidden">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-zinc-50 border-b text-xs text-zinc-500 uppercase tracking-wide">
+                            <th class="text-left px-4 py-2.5">Ingredient</th>
+                            <th class="text-right px-4 py-2.5">Stock</th>
+                            <th class="text-right px-4 py-2.5">Alert At</th>
+                            <th class="text-center px-4 py-2.5">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        {% for row in stock %}
+                            {% set is_low = row.current_stock <= row.low_stock_qty %}
+                            <tr class="{% if is_low %}bg-red-50{% endif %}">
+                                <td class="px-4 py-2.5">
+                                    <p class="font-medium">{{ row.name }}</p>
+                                    {% if row.name_ja %}<p class="text-xs text-zinc-400">{{ row.name_ja }}</p>{% endif %}
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold
+                                           {% if is_low %}text-red-700{% else %}text-zinc-900{% endif %}">
+                                    {{ "{:,.1f}".format(row.current_stock|float) }}
+                                    <span class="text-xs font-normal text-zinc-400">{{ row.default_unit }}</span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-zinc-400 text-xs">
+                                    {{ row.low_stock_qty }}
+                                </td>
+                                <td class="px-4 py-2.5 text-center">
+                                    {% if is_low %}
+                                        <span class="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700 font-medium">Low</span>
+                                    {% else %}
+                                        <span class="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700 font-medium">OK</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Add event form + recent events -->
+        <div class="space-y-6">
+            <!-- Form -->
+            <div class="bg-white border rounded-xl p-4">
+                <h3 class="font-semibold text-sm mb-3">Record Event</h3>
+                <form action="/admin/inventory/event" method="POST" class="space-y-3">
+                    <div>
+                        <label class="text-xs font-medium text-zinc-600 block mb-1">Ingredient</label>
+                        <select name="ingredient_id" required
+                                class="w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-zinc-900">
+                            {% for ing in ingredients %}
+                                <option value="{{ ing.id }}">{{ ing.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-zinc-600 block mb-1">Event Type</label>
+                        <select name="event_type"
+                                class="w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-zinc-900">
+                            <option value="STOCK_IN">Stock In</option>
+                            <option value="WASTE">Waste / Spoilage</option>
+                            <option value="ADJUST">Adjustment</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-2">
+                        <div class="flex-1">
+                            <label class="text-xs font-medium text-zinc-600 block mb-1">Quantity</label>
+                            <input type="number" name="quantity" min="0.001" step="0.001" required placeholder="0"
+                                   class="w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-zinc-900">
+                        </div>
+                        <div class="w-28">
+                            <label class="text-xs font-medium text-zinc-600 block mb-1">Unit</label>
+                            <select name="unit"
+                                    class="w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-zinc-900">
+                                {% for u in ['GRAM','KILOGRAM','MILLILITER','LITER','PIECE','BUNDLE','SHEET'] %}
+                                    <option value="{{ u }}">{{ u }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-zinc-600 block mb-1">Note (optional)</label>
+                        <input type="text" name="note" placeholder="e.g. Delivery from supplier A"
+                               class="w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-zinc-900">
+                    </div>
+                    <button type="submit"
+                            class="w-full py-2 bg-zinc-900 text-white rounded-md text-sm font-semibold hover:bg-zinc-700 transition-colors">
+                        Save Event
+                    </button>
+                </form>
+            </div>
+
+            <!-- Recent events -->
+            <div>
+                <h3 class="font-semibold text-sm mb-3">Recent Events</h3>
+                <div class="space-y-2">
+                    {% for ev in events %}
+                        {% set type_colors = {
+                            'STOCK_IN': 'text-green-700 bg-green-50',
+                            'CONSUME':  'text-blue-700 bg-blue-50',
+                            'WASTE':    'text-red-700 bg-red-50',
+                            'ADJUST':   'text-amber-700 bg-amber-50',
+                        } %}
+                        <div class="bg-white border rounded-lg px-3 py-2 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-medium truncate">{{ ev.ingredient_name }}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-medium {{ type_colors.get(ev.event_type, '') }}">
+                                    {{ ev.event_type }}
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between mt-0.5 text-zinc-500">
+                                <span>{{ "{:+.2f}".format(ev.quantity|float) }} {{ ev.unit }}</span>
+                                <span>{{ ev.created_at.strftime('%d/%m %H:%M') if ev.created_at else '' }}</span>
+                            </div>
+                            {% if ev.note %}
+                                <p class="text-zinc-400 italic mt-0.5">{{ ev.note }}</p>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

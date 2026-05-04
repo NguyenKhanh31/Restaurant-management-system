@@ -1,0 +1,34 @@
+<!-- Shared header for customer pages: branch name + table + 3 tabs -->
+<header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b">
+    <div class="max-w-2xl mx-auto px-4 py-3">
+        <div class="flex items-center justify-between mb-3">
+            <div>
+                <h1 class="text-lg font-bold">{{ table.branch_name }}</h1>
+                <p class="text-xs text-zinc-500">Table <strong>{{ table.label }}</strong></p>
+            </div>
+        </div>
+
+        <nav class="flex gap-1 bg-zinc-100 p-1 rounded-md">
+            {% set order_href = '/menu/' ~ table.qr_token ~ '/order/' ~ last_order if last_order else '#' %}
+            {% set tabs = [
+                ('menu',  '/menu/' ~ table.qr_token,           'Menu',   0),
+                ('cart',  '/menu/' ~ table.qr_token ~ '/cart', 'Cart',   cart_count|default(0)),
+                ('order', order_href,                           'Orders', orders_count|default(0)),
+            ] %}
+            {% for key, href, label, badge in tabs %}
+                {% set active = (active_tab|default('')) == key %}
+                {% set disabled = (key == 'order' and not last_order) %}
+                <a href="{{ href }}"
+                   class="flex-1 text-center py-1.5 rounded text-sm font-medium transition-colors
+                          {% if active %}bg-white shadow-sm text-zinc-900
+                          {% elif disabled %}text-zinc-300 cursor-not-allowed
+                          {% else %}text-zinc-500 hover:text-zinc-900{% endif %}">
+                    {{ label }}
+                    {% if badge > 0 %}
+                        <span class="inline-block ml-1 px-1.5 py-0 text-[10px] rounded-full bg-zinc-900 text-white">{{ badge }}</span>
+                    {% endif %}
+                </a>
+            {% endfor %}
+        </nav>
+    </div>
+</header>

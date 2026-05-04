@@ -1,0 +1,107 @@
+{% extends "base_customer.html" %}
+{% block title %}{{ item.name }} — {{ table.branch_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto bg-white min-h-screen">
+    <!-- Back button -->
+    <div class="sticky top-0 bg-white/95 backdrop-blur z-10 px-4 py-3 border-b flex items-center gap-3">
+        <a href="/menu/{{ table.qr_token }}"
+           class="text-zinc-600 hover:text-zinc-900 font-medium text-sm">
+            Back
+        </a>
+        <span class="text-xs text-zinc-400">Table {{ table.label }}</span>
+    </div>
+
+    <!-- Image -->
+    {% if item.image_url %}
+        <img src="{{ item.image_url }}" alt="{{ item.name }}"
+             class="w-full aspect-square object-cover">
+    {% endif %}
+
+    <!-- Info -->
+    <div class="p-4">
+        <h1 class="text-2xl font-bold">{{ item.name }}</h1>
+        {% if item.name_ja %}<p class="text-sm text-zinc-500">{{ item.name_ja }}</p>{% endif %}
+        {% if item.description %}<p class="text-zinc-600 mt-2">{{ item.description }}</p>{% endif %}
+        <p class="text-2xl font-bold mt-3 tabular-nums">¥{{ "{:,}".format(item.price|int) }}</p>
+    </div>
+
+    <!-- Modifier + quantity form -->
+    <form action="/menu/{{ table.qr_token }}/cart/add" method="POST" class="border-t">
+        <input type="hidden" name="menu_item_id" value="{{ item.id }}">
+
+        {% for group in groups %}
+            <div class="px-4 py-4 border-b">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold">{{ group.name }}</h3>
+                    <span class="text-xs text-zinc-500">
+                        {% if group.min_select > 0 %}Required{% else %}Optional{% endif %}
+                        · max {{ group.max_select }}
+                    </span>
+                </div>
+
+                <div class="space-y-2">
+                {% if group.max_select == 1 %}
+                    {# Radio: single select #}
+                    {% for opt in group.options %}
+                        <label class="flex items-center justify-between p-2.5 rounded-md border cursor-pointer hover:bg-zinc-50">
+                            <div class="flex items-center gap-2.5">
+                                <input type="radio"
+                                       name="mod_{{ group.id }}"
+                                       value="{{ opt.id }}"
+                                       {% if opt.is_default %}checked{% endif %}
+                                       {% if group.min_select > 0 %}required{% endif %}
+                                       class="w-4 h-4">
+                                <span class="text-sm">{{ opt.name }}</span>
+                            </div>
+                            {% if opt.price_adjust|int > 0 %}
+                                <span class="text-sm text-zinc-500 tabular-nums">+¥{{ "{:,}".format(opt.price_adjust|int) }}</span>
+                            {% endif %}
+                        </label>
+                    {% endfor %}
+                {% else %}
+                    {# Checkbox: multi select #}
+                    {% for opt in group.options %}
+                        <label class="flex items-center justify-between p-2.5 rounded-md border cursor-pointer hover:bg-zinc-50">
+                            <div class="flex items-center gap-2.5">
+                                <input type="checkbox"
+                                       name="mod_{{ group.id }}_{{ opt.id }}"
+                                       value="{{ opt.id }}"
+                                       {% if opt.is_default %}checked{% endif %}
+                                       class="w-4 h-4">
+                                <span class="text-sm">{{ opt.name }}</span>
+                            </div>
+                            {% if opt.price_adjust|int > 0 %}
+                                <span class="text-sm text-zinc-500 tabular-nums">+¥{{ "{:,}".format(opt.price_adjust|int) }}</span>
+                            {% endif %}
+                        </label>
+                    {% endfor %}
+                {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+
+        <div class="px-4 py-4 border-b">
+            <label class="block">
+                <span class="text-sm font-medium">Quantity</span>
+                <input type="number" name="quantity" value="1" min="1" max="10"
+                       class="mt-1 w-24 px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-zinc-900">
+            </label>
+
+            <label class="block mt-4">
+                <span class="text-sm font-medium">Special instructions (optional)</span>
+                <input type="text" name="note" placeholder="e.g. less spicy, no onion"
+                       class="mt-1 w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-zinc-900">
+            </label>
+        </div>
+
+        <!-- Submit fixed bottom -->
+        <div class="sticky bottom-0 px-4 py-3 bg-white border-t">
+            <button type="submit"
+                    class="w-full py-3 bg-zinc-900 text-white rounded-lg font-semibold hover:bg-zinc-800 transition-colors">
+                Add to Cart
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

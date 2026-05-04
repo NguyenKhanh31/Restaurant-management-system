@@ -1,0 +1,119 @@
+{% extends "base_customer.html" %}
+{% block title %}Order #{{ order.order_number }} — {{ table.branch_name }}{% endblock %}
+
+{% block content %}
+{% set active_tab = 'order' %}
+{% include "customer/_header.html" %}
+
+<div class="max-w-2xl mx-auto px-4 py-4">
+
+    <!-- Order number + status badge -->
+    <div class="bg-white rounded-lg border p-4 mb-4">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-xs text-zinc-400 uppercase tracking-wide">Order</p>
+                <p class="text-2xl font-bold tabular-nums">#{{ order.order_number }}</p>
+            </div>
+            {% set status_map = {
+                'new':        ('New', 'bg-blue-100 text-blue-700'),
+                'confirmed':  ('Confirmed', 'bg-indigo-100 text-indigo-700'),
+                'preparing':  ('Preparing', 'bg-amber-100 text-amber-700'),
+                'ready':      ('Ready', 'bg-green-100 text-green-700'),
+                'served':     ('Served', 'bg-zinc-100 text-zinc-600'),
+                'paid':       ('Paid', 'bg-zinc-100 text-zinc-600'),
+                'cancelled':  ('Cancelled', 'bg-red-100 text-red-600'),
+            } %}
+            {% set label, badge_cls = status_map.get(order.status|lower, (order.status, 'bg-zinc-100 text-zinc-600')) %}
+            <span class="px-3 py-1 rounded-full text-sm font-medium {{ badge_cls }}">{{ label }}</span>
+        </div>
+    </div>
+
+    <!-- Progress steps -->
+    {% set status_lower = order.status|lower %}
+    {% if status_lower not in ('cancelled', 'paid') %}
+    <div class="bg-white rounded-lg border p-4 mb-4">
+        {% set steps = [
+            ('new',       'Placed'),
+            ('confirmed', 'Confirmed'),
+            ('preparing', 'Preparing'),
+            ('ready',     'Ready'),
+            ('served',    'Served'),
+        ] %}
+        {% set step_keys = ['new', 'confirmed', 'preparing', 'ready', 'served'] %}
+        {% set current_idx = step_keys.index(status_lower) if status_lower in step_keys else 0 %}
+
+        <div class="flex items-center">
+            {% for key, label in steps %}
+                {% set idx = loop.index0 %}
+                {% set done = idx <= current_idx %}
+                {% set active = idx == current_idx %}
+
+                <div class="flex-1 flex flex-col items-center">
+                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold
+                                {% if done %}bg-zinc-900 text-white{% else %}bg-zinc-100 text-zinc-400{% endif %}">
+                        {% if done and not active %}✓{% else %}{{ loop.index }}{% endif %}
+                    </div>
+                    <p class="text-[10px] mt-1 text-center
+                              {% if active %}font-semibold text-zinc-900{% elif done %}text-zinc-600{% else %}text-zinc-400{% endif %}">
+                        {{ label }}
+                    </p>
+                </div>
+
+                {% if not loop.last %}
+                    <div class="flex-1 h-0.5 mb-4 {% if idx < current_idx %}bg-zinc-900{% else %}bg-zinc-200{% endif %}"></div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Auto refresh when order not terminal -->
+    <meta http-equiv="refresh" content="15">
+    <p class="text-xs text-zinc-400 text-center mb-4">Auto-refreshing every 15 seconds</p>
+    {% endif %}
+
+    <!-- Order lines -->
+    <div class="bg-white rounded-lg border mb-4">
+        <div class="px-4 py-3 border-b">
+            <h3 class="font-semibold text-sm">Order Details</h3>
+        </div>
+        <div class="divide-y">
+            {% for line in order.lines %}
+                <div class="px-4 py-3">
+                    <div class="flex justify-between items-start gap-3">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium">{{ line.menu_item_name }}</p>
+                            {% if line.options %}
+                                <p class="text-xs text-zinc-500 mt-0.5">{{ line.options|map(attribute='option_name')|join(', ') }}</p>
+                            {% endif %}
+                            {% if line.note %}
+                                <p class="text-xs text-zinc-400 italic mt-0.5">{{ line.note }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-sm font-semibold tabular-nums">¥{{ "{:,}".format(line.line_total|int) }}</p>
+                            <p class="text-xs text-zinc-400 tabular-nums">× {{ line.quantity }}</p>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="px-4 py-3 border-t bg-zinc-50 flex justify-between items-center">
+            <span class="font-semibold text-sm">Total</span>
+            <span class="font-bold tabular-nums">¥{{ "{:,}".format(order.total_amount|int) }}</span>
+        </div>
+    </div>
+
+    {% if order.note %}
+    <div class="bg-white rounded-lg border p-4 mb-4">
+        <p class="text-xs text-zinc-400 uppercase tracking-wide mb-1">Note</p>
+        <p class="text-sm text-zinc-700">{{ order.note }}</p>
+    </div>
+    {% endif %}
+
+    <!-- Back to menu -->
+    <a href="/menu/{{ table.qr_token }}"
+       class="block text-center py-3 border border-zinc-300 rounded-lg text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors">
+        Continue Ordering
+    </a>
+</div>
+{% endblock %}

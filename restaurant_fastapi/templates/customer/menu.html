@@ -1,0 +1,47 @@
+{% extends "base_customer.html" %}
+{% block title %}Menu — {{ table.branch_name }}{% endblock %}
+
+{% block content %}
+{% set active_tab = 'menu' %}
+{% include "customer/_header.html" %}
+
+<div class="max-w-2xl mx-auto px-4 py-4">
+    {% for cat_name, items in categories.items() %}
+        <section class="mb-6">
+            <h2 class="text-lg font-bold mb-3 flex items-center gap-2">
+                {{ cat_name }}
+                <span class="text-xs font-normal text-zinc-400">({{ items|length }} items)</span>
+            </h2>
+            <div class="space-y-2">
+                {% for item in items %}
+                    <a href="/menu/{{ table.qr_token }}/item/{{ item.id }}"
+                       class="block bg-white rounded-lg border hover:shadow-md transition-shadow overflow-hidden">
+                        <div class="flex">
+                            <div class="flex-1 p-4 min-w-0">
+                                <h3 class="font-semibold text-base truncate">{{ item.name }}</h3>
+                                {% if item.description %}
+                                    <p class="text-sm text-zinc-500 mt-1 line-clamp-2">{{ item.description }}</p>
+                                {% endif %}
+                                <p class="text-base font-bold mt-2 tabular-nums">¥{{ "{:,}".format(item.price|int) }}</p>
+                            </div>
+                            {% if item.image_url %}
+                                <div class="w-28 h-28 shrink-0 bg-zinc-100">
+                                    <img src="{{ item.image_url }}" alt="{{ item.name }}"
+                                         class="w-full h-full object-cover">
+                                </div>
+                            {% endif %}
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endfor %}
+</div>
+
+{% if cart_count > 0 %}
+    <a href="/menu/{{ table.qr_token }}/cart"
+       class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-full bg-zinc-900 text-white font-medium shadow-lg hover:bg-zinc-800 transition-colors flex items-center gap-2">
+        View Cart ({{ cart_count }})
+    </a>
+{% endif %}
+{% endblock %}
